@@ -682,7 +682,7 @@ form.addEventListener('submit', async e => {
 function showDone(name, already, position) {
   const first = name.split(' ')[0];
   $('done-title').textContent = already ? `You’re already in, ${first}.` : `You’re on the list, ${first}.`;
-  $('done-text').textContent = (position && !already ? `You’re number ${position}. ` : '') + 'We’ll WhatsApp you before we start. Know someone who’s tired of the canteen?';
+  $('done-text').textContent = (position >= SHOW_COUNT_FROM && !already ? `You’re number ${position}. ` : '') + 'We’ll WhatsApp you before we start. Know someone who’s tired of the canteen?';
   const msg = `Found this lunch place, home-style veg rolls and bowls from ₹179, pre-order by 9, lunch by 12:30. Join the waitlist: ${location.origin}${location.pathname}?src=friend`;
   $('share').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
   form.hidden = true; done.hidden = false;
