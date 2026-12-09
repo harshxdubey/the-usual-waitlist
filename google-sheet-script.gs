@@ -1,11 +1,12 @@
 /**
  * the usual. — waitlist → Google Sheet
  *
- * Paste this into Extensions → Apps Script of your waitlist Google Sheet,
+ * Paste this into an Apps Script project (script.new or Extensions → Apps Script),
  * then Deploy → New deployment → Web app (Execute as: Me, Access: Anyone).
  * Copy the web-app URL into WAITLIST_ENDPOINT in index.html.
  */
 
+const SPREADSHEET_ID = '1TPRGBVja-1cDSwQd9-cBHXE9mc74R_ixNEd1nS9Z8Vg'; // the usual. waitlist
 const SHEET_NAME = 'Waitlist';
 const HEADERS = ['Joined at', 'Name', 'Phone', 'Wants', 'Source', 'Status', 'WhatsApp'];
 
@@ -57,7 +58,7 @@ function doGet() {
 }
 
 function getSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) {
@@ -75,4 +76,9 @@ function getSheet() {
 
 function reply(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// run once from the editor: asks for permission and creates the Waitlist tab
+function setup() {
+  getSheet();
 }
