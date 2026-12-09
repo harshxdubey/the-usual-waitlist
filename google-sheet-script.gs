@@ -8,7 +8,7 @@
 
 const SPREADSHEET_ID = '1TPRGBVja-1cDSwQd9-cBHXE9mc74R_ixNEd1nS9Z8Vg'; // the usual. waitlist
 const SHEET_NAME = 'Waitlist';
-const HEADERS = ['Joined at', 'Name', 'Phone', 'Wants', 'Source', 'Status', 'WhatsApp', 'Fav roll', 'Fav bowl'];
+const HEADERS = ['Joined at', 'Name', 'Phone', 'Wants', 'Source', 'Status', 'WhatsApp', 'Fav roll', 'Fav bowl', 'Where'];
 const ROLLS = ['Jeera Aloo-Chana', 'Beans Palya', 'Gobi-Matar', 'Paneer Ghee Roast'];
 const BOWLS = ROLLS.concat(['Ghar Thali']);
 
@@ -46,9 +46,10 @@ function doPost(e) {
       '=HYPERLINK("https://wa.me/91' + digits + '?text=" & ENCODEURL("Hi ' + name.replace(/"/g, '') +
       ', this is Harsh from the usual. Thanks for joining the lunch waitlist!"), "Message")'
     );
-    sheet.getRange(row, 8, 1, 2).setValues([[
+    sheet.getRange(row, 8, 1, 3).setValues([[
       ROLLS.includes(data.roll) ? data.roll : '',
       BOWLS.includes(data.bowl) ? data.bowl : '',
+      cleanText(data.where, 80),
     ]]);
     return reply({ status: 'ok', position: row - 1, count: row - 1 });
   } catch (err) {
@@ -80,6 +81,9 @@ function getSheet() {
   if (sheet.getRange(1, 8).getValue() !== 'Fav roll') {
     sheet.getRange(1, 8, 1, 2).setValues([['Fav roll', 'Fav bowl']]).setFontWeight('bold');
   }
+  if (sheet.getRange(1, 10).getValue() !== 'Where') {
+    sheet.getRange(1, 10).setValue('Where').setFontWeight('bold');
+  }
   return sheet;
 }
 
@@ -90,4 +94,10 @@ function reply(obj) {
 // run once from the editor: asks for permission and creates the Waitlist tab
 function setup() {
   getSheet();
+}
+
+// free text from the form: trim, cap length, and never let it run as a formula
+function cleanText(v, max) {
+  const t = String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return /^[=+\-@]/.test(t) ? "'" + t : t;
 }
