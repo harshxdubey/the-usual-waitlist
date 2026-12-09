@@ -581,7 +581,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 const $ = id => document.getElementById(id);
 
 /* ---------- live "people on the waitlist" counter ---------- */
-const SHOW_COUNT_FROM = 1;      // raise this (e.g. 20) to hide the counter while the list is small
+const SHOW_COUNT_FROM = 20;     // counter stays hidden until 20 people have joined
 const POLL_MS = 20000;
 let shown = null;
 function setCount(n) {
