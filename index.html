@@ -94,6 +94,18 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   .polaroid{max-width:280px}
 }
 
+/* ---------- live waitlist counter ---------- */
+.live{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px 0 12px;border-radius:999px;background:var(--paper);border:1px solid var(--line);font-size:14px;color:var(--ink-2);margin-bottom:22px;opacity:0;transform:translateY(8px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+.live[hidden]{display:none}
+.live.on{opacity:1;transform:none}
+.live b{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;display:inline-block}
+.live b.bump{animation:bump .6s var(--ease)}
+@keyframes bump{0%{transform:none}35%{transform:translateY(-3px) scale(1.25);color:#7a8a00}100%{transform:none}}
+.pulse{position:relative;width:9px;height:9px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 1px var(--ink)}
+.pulse::after{content:"";position:absolute;inset:-5px;border-radius:50%;background:var(--lime);opacity:.6;animation:ping 1.8s var(--ease) infinite}
+@keyframes ping{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pulse::after{animation:none}.live b.bump{animation:none}}
+
 /* ---------- marquee ---------- */
 .marquee{background:var(--lime);border-block:1.5px solid var(--ink);overflow:hidden;padding:14px 0;transform:rotate(-1.2deg);margin:30px -10px}
 .marquee-track{display:flex;width:max-content;animation:marquee 32s linear infinite}
@@ -282,6 +294,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
 <section class="hero">
   <div class="wrap">
     <div>
+      <div class="live" id="live" hidden aria-live="polite">
+        <span class="pulse" aria-hidden="true"></span>
+        <b class="num" id="count">0</b> <span id="count-label">people on the waitlist</span>
+      </div>
       <h1 class="display">
         <span class="line-mask" style="--delay:.12s"><span class="line-inner">Lunch that</span></span>
         <span class="line-mask" style="--delay:.24s"><span class="line-inner">feels like <span class="accent">home</span><span class="dot"></span></span></span>
@@ -563,6 +579,31 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 
 /* ---------- waitlist sheet ---------- */
 const $ = id => document.getElementById(id);
+
+/* ---------- live "people on the waitlist" counter ---------- */
+const SHOW_COUNT_FROM = 1;      // raise this (e.g. 20) to hide the counter while the list is small
+const POLL_MS = 20000;
+let shown = null;
+function setCount(n) {
+  if (typeof n !== 'number' || n < SHOW_COUNT_FROM) return;
+  const live = $('live'), el = $('count');
+  live.hidden = false; requestAnimationFrame(() => live.classList.add('on'));
+  $('count-label').textContent = n === 1 ? 'person on the waitlist' : 'people on the waitlist';
+  if (shown === null) { el.textContent = n; shown = n; return; }
+  if (n === shown) return;
+  const from = shown, to = n, t0 = performance.now(), dur = 700;
+  shown = n;
+  const step = t => { const k = Math.min((t - t0) / dur, 1); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  if (to > from) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+}
+async function fetchCount() {
+  if (!WAITLIST_ENDPOINT || document.hidden) return;
+  try { const r = await fetch(WAITLIST_ENDPOINT, { cache: 'no-store' }); const out = await r.json(); setCount(out.count); } catch (e) {}
+}
+fetchCount();
+setInterval(fetchCount, POLL_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchCount(); });
 const sheet = $('sheet'), scrim = $('scrim'), form = $('form'), done = $('done');
 let wantedItem = '';
 const store = {
@@ -608,15 +649,14 @@ async function saveSignup(entry) {
     // text/plain keeps it a "simple" request, so Apps Script needs no CORS preflight
     const r = await fetch(WAITLIST_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(entry) });
     const out = await r.json();
-    if (out.status === 'exists') return 'exists';
-    if (out.status !== 'ok') throw new Error(out.status || 'save failed');
-    return 'ok';
+    if (out.status !== 'ok' && out.status !== 'exists') throw new Error(out.status || 'save failed');
+    return out;
   }
   const list = store.get('tu_waitlist') || [];
-  if (list.some(x => x.phone === entry.phone)) return 'exists';
+  if (list.some(x => x.phone === entry.phone)) return { status: 'exists' };
   list.push(entry); store.set('tu_waitlist', list);
   await new Promise(r => setTimeout(r, 500));
-  return 'ok';
+  return { status: 'ok', position: list.length, count: list.length };
 }
 
 form.addEventListener('submit', async e => {
@@ -632,15 +672,17 @@ form.addEventListener('submit', async e => {
   try {
     const res = await saveSignup({ name, phone: '+91' + phone, item: wantedItem, roll: picked('roll'), bowl: picked('bowl'), source: src, created_at: new Date().toISOString() });
     store.set('tu_me', { name });
-    showDone(name, res === 'exists');
+    if (typeof res.count === 'number') setCount(res.count);
+    showDone(name, res.status === 'exists', res.position);
   } catch (x) {
     err.textContent = 'Couldn’t save that. Check your connection and try again.';
   } finally { btn.disabled = false; btn.firstChild.textContent = 'Save my spot '; }
 });
 
-function showDone(name, already) {
+function showDone(name, already, position) {
   const first = name.split(' ')[0];
   $('done-title').textContent = already ? `You’re already in, ${first}.` : `You’re on the list, ${first}.`;
+  $('done-text').textContent = (position && !already ? `You’re number ${position}. ` : '') + 'We’ll WhatsApp you before we start. Know someone who’s tired of the canteen?';
   const msg = `Found this lunch place, home-style veg rolls and bowls from ₹179, pre-order by 9, lunch by 12:30. Join the waitlist: ${location.origin}${location.pathname}?src=friend`;
   $('share').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
   form.hidden = true; done.hidden = false;

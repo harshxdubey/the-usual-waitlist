@@ -30,7 +30,7 @@ function doPost(e) {
     const last = sheet.getLastRow();
     if (last > 1) {
       const phones = sheet.getRange(2, 3, last - 1, 1).getDisplayValues().flat();
-      if (phones.includes(phone)) return reply({ status: 'exists' });
+      if (phones.includes(phone)) return reply({ status: 'exists', count: last - 1 });
     }
 
     const row = last + 1;
@@ -50,7 +50,7 @@ function doPost(e) {
       ROLLS.includes(data.roll) ? data.roll : '',
       BOWLS.includes(data.bowl) ? data.bowl : '',
     ]]);
-    return reply({ status: 'ok' });
+    return reply({ status: 'ok', position: row - 1, count: row - 1 });
   } catch (err) {
     return reply({ status: 'error' });
   } finally {
@@ -58,9 +58,9 @@ function doPost(e) {
   }
 }
 
-// lets you open the web-app URL in a browser to check it's live
+// the page calls this for the live "people on the waitlist" counter
 function doGet() {
-  return reply({ status: 'live' });
+  return reply({ status: 'live', count: Math.max(getSheet().getLastRow() - 1, 0) });
 }
 
 function getSheet() {
