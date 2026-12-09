@@ -231,6 +231,19 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
 .phone:focus-within{border-color:var(--ink);box-shadow:0 0 0 4px rgba(197,220,0,.45)}
 .phone em{font-style:normal;padding:0 4px 0 16px;color:var(--ink-2);font-size:17px}
 .phone input{border:0;box-shadow:none!important;padding-left:6px}
+.pick{border:0;margin:6px 0 12px}
+.pick legend{font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:8px}
+.pick legend i{font-style:normal;font-weight:400;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{cursor:pointer}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-size:14px;font-weight:500;transition:background .2s,border-color .2s,transform .2s var(--ease)}
+.chips span small{font-size:11px;color:var(--mute);font-weight:400}
+.chips label:hover span{border-color:var(--ink)}
+.chips input:checked+span{background:var(--lime);border-color:var(--ink);transform:scale(1.03)}
+.chips input:focus-visible+span{box-shadow:0 0 0 4px rgba(197,220,0,.45)}
+.note{background:var(--paper);border:1px dashed var(--mute);border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.45;color:var(--ink-2);margin:4px 0 14px}
+.note b{color:var(--ink);font-weight:600}
 .err{color:#B3261E;font-size:13px;min-height:18px;margin:-2px 0 8px}
 .hp{position:absolute;left:-9999px;opacity:0}
 .sheet .btn{width:100%;justify-content:center;height:56px;font-size:16px}
@@ -465,7 +478,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
 
 <!-- WAITLIST SHEET -->
 <div class="scrim" id="scrim"></div>
-<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+<div class="sheet" id="sheet" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="sheet-title">
   <div class="grab"></div>
   <button class="x" id="close" aria-label="Close">×</button>
 
@@ -476,8 +489,28 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-bet
     <label class="field"><span>WhatsApp number</span>
       <div class="phone"><em>+91</em><input id="phone" name="phone" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" maxlength="11" required></div>
     </label>
+    <fieldset class="pick">
+      <legend>Which roll would you pick? <i>optional</i></legend>
+      <div class="chips" data-q="roll">
+        <label><input type="radio" name="roll" value="Jeera Aloo-Chana"><span>Jeera Aloo-Chana</span></label>
+        <label><input type="radio" name="roll" value="Beans Palya"><span>Beans Palya</span></label>
+        <label><input type="radio" name="roll" value="Gobi-Matar"><span>Gobi-Matar</span></label>
+        <label><input type="radio" name="roll" value="Paneer Ghee Roast"><span>Paneer Ghee Roast</span></label>
+      </div>
+    </fieldset>
+    <fieldset class="pick">
+      <legend>And which bowl? <i>optional</i></legend>
+      <div class="chips" data-q="bowl">
+        <label><input type="radio" name="bowl" value="Jeera Aloo-Chana"><span>Jeera Aloo-Chana</span></label>
+        <label><input type="radio" name="bowl" value="Beans Palya"><span>Beans Palya</span></label>
+        <label><input type="radio" name="bowl" value="Gobi-Matar"><span>Gobi-Matar</span></label>
+        <label><input type="radio" name="bowl" value="Paneer Ghee Roast"><span>Paneer Ghee Roast</span></label>
+        <label><input type="radio" name="bowl" value="Ghar Thali"><span>Ghar Thali <small>pick 2 sabzis</small></span></label>
+      </div>
+    </fieldset>
     <input class="hp" id="company" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="err" id="err" role="alert"></p>
+    <div class="note"><b>This is just the waitlist, not an order.</b> When we start, we’ll WhatsApp you to check if you’d like to order, and what time you want lunch.</div>
     <button class="btn btn-ink" id="submit" type="submit">Save my spot <span class="arr">→</span></button>
     <p class="privacy">No spam. We never share your number.</p>
   </form>
@@ -537,8 +570,18 @@ const store = {
   set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
 
+const picked = q => (form.querySelector(`input[name="${q}"]:checked`) || {}).value || '';
+function preselect(item) {
+  if (!item) return;
+  const base = item.replace(/ Roll$| Bowl$/, '').replace('Ghar Thali', 'Ghar Thali');
+  const q = /Roll$/.test(item) ? 'roll' : /Bowl$/.test(item) ? 'bowl' : null;
+  if (!q) return;
+  const el = form.querySelector(`input[name="${q}"][value="${base}"]`);
+  if (el) el.checked = true;
+}
 function openSheet(item) {
   wantedItem = item || '';
+  preselect(item);
   $('sub').textContent = item ? `We’ll WhatsApp you when the ${item} is ready to order.` : 'We’ll WhatsApp you when we start near you.';
   const me = store.get('tu_me');
   if (me) showDone(me.name, true); else { form.hidden = false; done.hidden = true; }
@@ -587,7 +630,7 @@ form.addEventListener('submit', async e => {
   const btn = $('submit'); btn.disabled = true; btn.firstChild.textContent = 'Saving… ';
   const src = new URLSearchParams(location.search).get('src') || 'direct';
   try {
-    const res = await saveSignup({ name, phone: '+91' + phone, item: wantedItem, source: src, created_at: new Date().toISOString() });
+    const res = await saveSignup({ name, phone: '+91' + phone, item: wantedItem, roll: picked('roll'), bowl: picked('bowl'), source: src, created_at: new Date().toISOString() });
     store.set('tu_me', { name });
     showDone(name, res === 'exists');
   } catch (x) {

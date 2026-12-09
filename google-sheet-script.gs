@@ -8,7 +8,9 @@
 
 const SPREADSHEET_ID = '1TPRGBVja-1cDSwQd9-cBHXE9mc74R_ixNEd1nS9Z8Vg'; // the usual. waitlist
 const SHEET_NAME = 'Waitlist';
-const HEADERS = ['Joined at', 'Name', 'Phone', 'Wants', 'Source', 'Status', 'WhatsApp'];
+const HEADERS = ['Joined at', 'Name', 'Phone', 'Wants', 'Source', 'Status', 'WhatsApp', 'Fav roll', 'Fav bowl'];
+const ROLLS = ['Jeera Aloo-Chana', 'Beans Palya', 'Gobi-Matar', 'Paneer Ghee Roast'];
+const BOWLS = ROLLS.concat(['Ghar Thali']);
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -44,6 +46,10 @@ function doPost(e) {
       '=HYPERLINK("https://wa.me/91' + digits + '?text=" & ENCODEURL("Hi ' + name.replace(/"/g, '') +
       ', this is Harsh from the usual. Thanks for joining the lunch waitlist!"), "Message")'
     );
+    sheet.getRange(row, 8, 1, 2).setValues([[
+      ROLLS.includes(data.roll) ? data.roll : '',
+      BOWLS.includes(data.bowl) ? data.bowl : '',
+    ]]);
     return reply({ status: 'ok' });
   } catch (err) {
     return reply({ status: 'error' });
@@ -70,6 +76,9 @@ function getSheet() {
     sheet.getRange('F2:F').setDataValidation(
       SpreadsheetApp.newDataValidation().requireValueInList(['new', 'contacted', 'converted', 'not interested']).build()
     );
+  }
+  if (sheet.getRange(1, 8).getValue() !== 'Fav roll') {
+    sheet.getRange(1, 8, 1, 2).setValues([['Fav roll', 'Fav bowl']]).setFontWeight('bold');
   }
   return sheet;
 }
